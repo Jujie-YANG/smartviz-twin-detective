@@ -22,7 +22,8 @@ def fetch_room_context(db: DuckDBClient, geometry_id: int) -> Dict[str, Any]:
     """Floor / building labels from spaces_dim when available."""
     rows = db.query(
         """
-        SELECT building, floor, space_name, space_slug, portfolio_name
+        SELECT building, floor, space_name, space_slug, portfolio_name,
+               hierarchy_type, is_mapped_to_hierarchy
         FROM spaces_dim
         WHERE geometry_id = ?
         LIMIT 1
@@ -38,7 +39,76 @@ def fetch_room_context(db: DuckDBClient, geometry_id: int) -> Dict[str, Any]:
         "space_name": r.get("space_name") or "",
         "space_slug": r.get("space_slug") or "",
         "portfolio_name": r.get("portfolio_name") or "",
+        "hierarchy_type": (r.get("hierarchy_type") or "").strip(),
+        "is_mapped_to_hierarchy": r.get("is_mapped_to_hierarchy"),
     }
+
+
+def is_geometry_mapped_in_hierarchy(db: DuckDBClient, geometry_id: int) -> bool:
+    """
+    True if spaces_dim has a row for this geometry with a real hierarchy
+    (not unmapped_space). Used for demo ranking only.
+    """
+    rows = db.query(
+        """
+        SELECT hierarchy_type
+        FROM spaces_dim
+        WHERE geometry_id = ?
+        LIMIT 1
+        """,
+        [geometry_id],
+    )
+    if not rows:
+        return False
+    return (rows[0].get("hierarchy_type") or "").strip() != "unmapped_space"
+
+
+def _ctx_is_unmapped(ctx: Dict[str, Any]) -> bool:
+    """Honest UI fallback: no row, explicit unmapped row, or building marked Unmapped."""
+    if not ctx:
+        return True
+    if (ctx.get("hierarchy_type") or "").strip() == "unmapped_space":
+        return True
+    im = str(ctx.get("is_mapped_to_hierarchy", "")).lower()
+    if im in ("false", "0", "f"):
+        return True
+    if (ctx.get("building") or "").strip() == "Unmapped":
+        return True
+    return False
+
+
+def is_demo_unmapped_context(ctx: Dict[str, Any]) -> bool:
+    """True when the UI should show the floor-plan hint (same rules as _ctx_is_unmapped)."""
+    return _ctx_is_unmapped(ctx)
+
+
+def format_demo_room_label(ctx: Dict[str, Any], geometry_id: int, raw_room_name: str) -> str:
+    """Short label for tables and pickers; does not invent room names."""
+    if _ctx_is_unmapped(ctx):
+        return f"Unknown mapped room (ID {geometry_id})"
+    space = (ctx.get("space_name") or "").strip()
+    if space:
+        return space
+    return (raw_room_name or "").strip() or f"Room (ID {geometry_id})"
+
+
+def format_demo_where_body(ctx: Dict[str, Any], geometry_id: int) -> str:
+    """Single-line location line body (no 'Where:' prefix)."""
+    if _ctx_is_unmapped(ctx):
+        return f"Unknown mapped room (ID {geometry_id})"
+    parts: List[str] = []
+    b = (ctx.get("building") or "").strip()
+    f_lo = (ctx.get("floor") or "").strip()
+    s = (ctx.get("space_name") or "").strip()
+    if b:
+        parts.append(b)
+    if f_lo:
+        parts.append(f_lo)
+    if s:
+        parts.append(s)
+    if parts:
+        return " · ".join(parts)
+    return f"Unknown mapped room (ID {geometry_id})"
 
 
 def fetch_metric_series(

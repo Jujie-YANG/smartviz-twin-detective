@@ -7,7 +7,7 @@ De-duplicates same room + incident type within a time window (keeps strongest).
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import List, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from app.detective.rules import VerifiedIncident
 
@@ -56,13 +56,23 @@ def prepare_for_demo(
     *,
     top_n: int = 5,
     dedupe_window_hours: float = 72.0,
+    prefer_mapped_geometry: bool = False,
+    geometry_is_mapped: Optional[Callable[[int], bool]] = None,
 ) -> Tuple[List[VerifiedIncident], List[VerifiedIncident]]:
     """
     Returns (top_live_incidents, all_deduped_sorted).
 
     Full list is the de-duplicated set; live is the first ``top_n`` strongest.
+    If ``prefer_mapped_geometry`` and ``geometry_is_mapped`` are set, mapped
+    geometries are ordered before unmapped when choosing the top_n slice only.
     """
     full = dedupe_same_room_and_type(incidents, window_hours=dedupe_window_hours)
     full = sort_by_strength(full)
-    live = full[:top_n]
+    if prefer_mapped_geometry and geometry_is_mapped is not None:
+        mapped = [x for x in full if geometry_is_mapped(x.geometry_id)]
+        unmapped = [x for x in full if not geometry_is_mapped(x.geometry_id)]
+        merged = mapped + unmapped
+        live = merged[:top_n]
+    else:
+        live = full[:top_n]
     return live, full

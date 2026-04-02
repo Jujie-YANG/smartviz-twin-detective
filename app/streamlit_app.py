@@ -22,6 +22,10 @@ from app.detective.evidence import (
     fetch_metric_series,
     fetch_room_context,
     fetch_supporting_series,
+    format_demo_room_label,
+    format_demo_where_body,
+    is_demo_unmapped_context,
+    is_geometry_mapped_in_hierarchy,
     verified_incident_to_dict,
 )
 from app.detective.presentation import prepare_for_demo
@@ -115,18 +119,26 @@ def render_twin_detective(db: DuckDBClient):
         try:
             scanner = TwinDetectiveScanner(db, th)
             verified = scanner.scan()
-            live, full = prepare_for_demo(verified, top_n=5, dedupe_window_hours=72.0)
+            live, full = prepare_for_demo(
+                verified,
+                top_n=5,
+                dedupe_window_hours=72.0,
+                prefer_mapped_geometry=True,
+                geometry_is_mapped=lambda gid: is_geometry_mapped_in_hierarchy(db, gid),
+            )
             st.session_state.twin_incidents = [verified_incident_to_dict(x) for x in live]
             st.session_state.twin_incidents_full = [verified_incident_to_dict(x) for x in full]
             st.session_state.twin_last_scan = datetime.now(timezone.utc)
             batch_ts = st.session_state.twin_last_scan.isoformat()
             for inc in full:
                 d = verified_incident_to_dict(inc)
+                _hctx = fetch_room_context(db, int(inc.geometry_id))
+                _hr = format_demo_room_label(_hctx, int(inc.geometry_id), str(inc.room_name))
                 st.session_state.twin_alert_history.append(
                     {
                         "scanned_at": batch_ts[:19],
                         "title": d["title"],
-                        "room_name": d["room_name"],
+                        "room_name": _hr,
                         "severity": d["severity"],
                         "confidence": d["confidence"],
                         "id": d["id"],
@@ -150,19 +162,25 @@ def render_twin_detective(db: DuckDBClient):
         )
         summary_rows = []
         for x in incidents:
+            _ctx = fetch_room_context(db, int(x["geometry_id"]))
+            _where = format_demo_room_label(_ctx, int(x["geometry_id"]), str(x.get("room_name") or ""))
             summary_rows.append(
                 {
                     "Severity": x["severity"],
                     "Confidence": f"{x['confidence']:.0%}",
                     "What": x["title"],
-                    "Where": x["room_name"],
+                    "Where": _where,
                     "When": x["time"][:16].replace("T", " "),
                 }
             )
         st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
 
         ids = [x["id"] for x in incidents]
-        labels = {x["id"]: f"{x['title']} · {x['room_name']}" for x in incidents}
+        labels = {}
+        for x in incidents:
+            _ctx = fetch_room_context(db, int(x["geometry_id"]))
+            _lbl = format_demo_room_label(_ctx, int(x["geometry_id"]), str(x.get("room_name") or ""))
+            labels[x["id"]] = f"{x['title']} · {_lbl}"
         pick = st.selectbox(
             "Detail",
             options=ids,
@@ -181,11 +199,11 @@ def render_twin_detective(db: DuckDBClient):
                 st.caption(f"Confidence **{sel['confidence']:.0%}**")
 
             ctx = fetch_room_context(db, int(sel["geometry_id"]))
-            floor_line = ctx.get("floor") or "—"
-            building = ctx.get("building") or ""
-            space = ctx.get("space_name") or sel["room_name"]
             when = sel["time"][:19].replace("T", " ")
-            st.markdown(f"**Where:** {building} · {floor_line} · **{space}**  \n**When:** {when}")
+            where_body = format_demo_where_body(ctx, int(sel["geometry_id"]))
+            st.markdown(f"**Where:** {where_body}  \n**When:** {when}")
+            if is_demo_unmapped_context(ctx):
+                st.caption("Not linked to a named room on the floor plan — geometry ID is shown above.")
 
             st.markdown("**What happened**")
             st.write(sel["explanation"])
@@ -410,9 +428,11 @@ def main():
 
     st.markdown("# SmartViz Insight Assistant")
     st.markdown(
-        "Your building digital twin: **Twin Detective** watches telemetry, then explore with questions and floor maps."
+        "**Twin Detective** scans live telemetry, applies rules, and surfaces verified incidents first. "
+        "**Ask SmartViz** answers follow-up questions in plain language. "
+        "**Explore by floor** shows how metrics vary across the building."
     )
-    st.caption("Ask about space use, air quality, comfort, and activity — or run a Sentinel scan above.")
+    st.caption("Start with Twin Detective below, then ask a question or open the floor explorer.")
 
     if not DATASET_PATH.exists():
         st.error(

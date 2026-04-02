@@ -1,4 +1,5 @@
 duckdb>=0.9.0
+pytz>=2023.3
 streamlit>=1.28.0
 plotly>=5.18.0
 pandas>=2.0.0
