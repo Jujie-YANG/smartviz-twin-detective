@@ -1,0 +1,106 @@
+[
+  {
+    "id": "q01",
+    "question": "busiest room in April 2025",
+    "expected_question_type": "ranking",
+    "expected_metric": "Occupancy",
+    "expected_has_filters": false,
+    "expected_should_return_rows": true
+  },
+  {
+    "id": "q02",
+    "question": "room with highest CO2",
+    "expected_question_type": "ranking",
+    "expected_metric": "co2",
+    "expected_has_filters": false,
+    "expected_should_return_rows": true
+  },
+  {
+    "id": "q03",
+    "question": "hottest room in April 2025",
+    "expected_question_type": "ranking",
+    "expected_metric": "temp",
+    "expected_has_filters": false,
+    "expected_should_return_rows": true
+  },
+  {
+    "id": "q04",
+    "question": "room with highest humidity",
+    "expected_question_type": "ranking",
+    "expected_metric": "humidity",
+    "expected_has_filters": false,
+    "expected_should_return_rows": true
+  },
+  {
+    "id": "q05",
+    "question": "top 3 hottest rooms in April 2025",
+    "expected_question_type": "ranking",
+    "expected_metric": "temp",
+    "expected_has_filters": false,
+    "expected_should_return_rows": true
+  },
+  {
+    "id": "q06",
+    "question": "least used room in April 2025",
+    "expected_question_type": "ranking",
+    "expected_metric": "Occupancy",
+    "expected_has_filters": false,
+    "expected_should_return_rows": true
+  },
+  {
+    "id": "q07",
+    "question": "room with highest people count",
+    "expected_question_type": "ranking",
+    "expected_metric": "peopleCount",
+    "expected_has_filters": false,
+    "expected_should_return_rows": false
+  },
+  {
+    "id": "q08",
+    "question": "occupancy trend for PES Founders Room over a short period",
+    "expected_question_type": "trend",
+    "expected_metric": "Occupancy",
+    "expected_has_filters": true,
+    "expected_should_return_rows": true
+  },
+  {
+    "id": "q09",
+    "question": "occupancy trend for PES Dining Room over a short period",
+    "expected_question_type": "trend",
+    "expected_metric": "Occupancy",
+    "expected_has_filters": true,
+    "expected_should_return_rows": true
+  },
+  {
+    "id": "q10",
+    "question": "people count trend for PES Rhodes Trust over a short period",
+    "expected_question_type": "trend",
+    "expected_metric": "peopleCount",
+    "expected_has_filters": true,
+    "expected_should_return_rows": false
+  },
+  {
+    "id": "q11",
+    "question": "co2 trend for PES Library 1st floor over a short period",
+    "expected_question_type": "trend",
+    "expected_metric": "co2",
+    "expected_has_filters": true,
+    "expected_should_return_rows": true
+  },
+  {
+    "id": "q12",
+    "question": "show me the temperature trend over time",
+    "expected_question_type": "trend",
+    "expected_metric": "temp",
+    "expected_has_filters": false,
+    "expected_should_return_rows": true
+  },
+  {
+    "id": "q13",
+    "question": "what is the best room in April 2025?",
+    "expected_question_type": "ranking",
+    "expected_metric": "Occupancy",
+    "expected_has_filters": false,
+    "expected_should_return_rows": true
+  }
+]
